@@ -1,4 +1,5 @@
 import json
+from types import SimpleNamespace
 from openai import OpenAI
 from dotenv import load_dotenv
 from tools import TOOLS                                                                                 , run_tool
@@ -21,6 +22,109 @@ message.append({
     "content": "You are a helpful assistant. Respond in a helpful and concise manner as a helpful assistant answer within 20 words."
 })
 
+
+def stream_chat(message):
+    stream = client.chat.completions.create(
+        model=model,
+        messages=message,
+        tools=TOOLS,
+        stream=True     
+    )
+
+    full_response = ""
+    calls = {}
+    label_printed = False
+    try:
+        for chunk in stream:
+            if not chunk.choices:
+                continue
+
+            delta = chunk.choices[0].delta
+            # content streaming Logic
+            if delta.content:
+                full_response += delta.content
+                if not label_printed:
+                    print("Assistant:", end=" ", flush=True)
+                    label_printed = True
+                print(delta.content, end="", flush=True)
+
+            # tool call streaming logic
+            for tc in (delta.tool_calls or []):
+                obj = calls.setdefault(
+                    tc.index,
+                    SimpleNamespace(
+                        id=None,
+                        function=SimpleNamespace(name="", arguments=""),
+                    )
+                )
+                if tc.id:
+                    obj.id = tc.id
+                if tc.function:
+                    if tc.function.name:
+                        obj.function.name += tc.function.name
+                    if tc.function.arguments:
+                        obj.function.arguments += tc.function.arguments
+    except KeyboardInterrupt:
+        print("\nStreaming interrupted by user.")
+        calls_list = []
+
+    for chunk in stream:
+        if not chunk.choices:
+            continue
+
+        delta = chunk.choices[0].delta
+    # cotnent streaming Logic
+        if delta.content:
+            full_response += delta.content
+            if not label_printed:
+                print("Assistant:", end=" ", flush=True)
+                label_printed = True
+            print(delta.content, end="", flush=True)
+
+    # tool call streaming logic
+        for tc in (delta.tool_calls or []):
+            obj = calls.setdefault(
+                tc.index,
+                SimpleNamespace(
+                    id=None,
+                    function=SimpleNamespace(name="", arguments=""),
+                )
+            )
+            if tc.id:
+                obj.id = tc.id
+            if tc.function:
+                if tc.function.name:
+                    obj.function.name += tc.function.name
+                if tc.function.arguments:
+                    obj.function.arguments += tc.function.arguments
+
+    if label_printed:
+        print() 
+
+    calls_list = []
+    for key in sorted(calls):
+        calls_list.append(calls[key])
+
+
+    return full_response, calls_list
+
+
+
+def build_too_calls_payload(tool_calls):
+    payload = []
+    for tool_call in tool_calls:
+       tool_payload = {
+            "id": tool_call.id,
+            "function": {
+                "name": tool_call.function.name,
+                "arguments": tool_call.function.arguments
+            }       
+    }
+    payload.append(tool_payload)
+    return payload
+
+
+
 while True:
 
     input_text = input("Enter your message\n: ")
@@ -31,24 +135,27 @@ while True:
         break
 
     for step in range(10):
-        response = client.chat.completions.create(
-            model=model,
-            messages=message,
-            tools=TOOLS,    
-        )
+
+        full_response , tool_calls = stream_chat(message)
 
        
-        msg = response.choices[0].message
+        # msg = response.choices[0].message
 
-        if msg.tool_calls is None or len(msg.tool_calls) == 0:
+        if tool_calls is None or len(tool_calls) == 0:
             break
 
 
-        log(f"Step {step + 1}: model requested {len(msg.tool_calls)} tool call(s).")
+        log(f"Step {step + 1}: model requested {len(tool_calls)} tool call(s).")
 
-        message.append(msg)
+        message.append(
+            {
+                "role": "assistant",
+                "content": full_response,
+                 "tool_calls":  build_too_calls_payload(tool_calls)
+            }
+        )
 
-        for tool_call in msg.tool_calls:
+        for tool_call in tool_calls:
             result = run_tool(tool_call)
 
             message.append(
@@ -66,9 +173,4 @@ while True:
         )
         print("Assistant:", fallback_message)
         continue
-
-    message.append(
-        {"role": "assistant", "content": msg.content}
-    )
-
-    print("Assistant:", ( msg.content or "I'm sorry, I couldn't provide a response."));  
+ 
