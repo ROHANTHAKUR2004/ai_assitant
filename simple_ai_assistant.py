@@ -68,36 +68,6 @@ def stream_chat(message):
         print("\nStreaming interrupted by user.")
         calls_list = []
 
-    for chunk in stream:
-        if not chunk.choices:
-            continue
-
-        delta = chunk.choices[0].delta
-    # cotnent streaming Logic
-        if delta.content:
-            full_response += delta.content
-            if not label_printed:
-                print("Assistant:", end=" ", flush=True)
-                label_printed = True
-            print(delta.content, end="", flush=True)
-
-    # tool call streaming logic
-        for tc in (delta.tool_calls or []):
-            obj = calls.setdefault(
-                tc.index,
-                SimpleNamespace(
-                    id=None,
-                    function=SimpleNamespace(name="", arguments=""),
-                )
-            )
-            if tc.id:
-                obj.id = tc.id
-            if tc.function:
-                if tc.function.name:
-                    obj.function.name += tc.function.name
-                if tc.function.arguments:
-                    obj.function.arguments += tc.function.arguments
-
     if label_printed:
         print() 
 
