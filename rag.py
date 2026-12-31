@@ -117,7 +117,6 @@ def load_chunks():
 chunks = load_chunks()
 
 
-
 def search(query, top_k=3):
     query_vector = get_embeddings(query)
     results = []

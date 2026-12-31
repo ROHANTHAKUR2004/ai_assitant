@@ -1,0 +1,23 @@
+# Local configuration and virtual environments
+.env
+.env.*
+!.env.example
+!.env.template
+.venv/
+venv/
+
+# Python and test caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Generated ChromaDB and embedding data
+chroma_db/
+.chroma/
+chroma.sqlite3*
+/knowledge_base/vector_store.json
+
+# Local logs
+*.log
