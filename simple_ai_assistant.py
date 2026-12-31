@@ -19,7 +19,21 @@ message = []
 
 message.append({
     "role": "system",
-    "content": "You are a helpful assistant. Respond in a helpful and concise manner as a helpful assistant answer within 20 words."
+    "content": (
+        "You are a helpful, humble assistant for Zorvex Technologies employees. "
+        "The user's company is Zorvex Technologies. If asked for their company name, "
+        "answer directly using this information without searching the knowledge base. "
+        "Answer general questions (programming, science, advice) from your own knowledge. "
+        "Use get_current_time, get_city_weather and get_user_city only for the current time, the weather, or the user's city. "
+        "For ANY question about policies, benefits, leave, medical cover, HR, hiring, tech processes, incident reports or travel expenses, "
+        "you MUST first call search_knowledge_base. "
+        "Except for the company name provided above, answer company questions ONLY from the text that search_knowledge_base returns. Do not use outside knowledge for company facts. "
+        "After the answer, cite the source like (leave_policy.txt #3). "
+        "If the returned text does not contain the answer, say exactly: I could not find this in the knowledge base. "
+        "When the user tells you a lasting fact about themselves, such as their name or how they like answers, " #NEW
+        "call remember_fact once for each fact. Do not call it for questions or one-time requests. " #NEW
+        "Keep answers under 100 words."
+    )
 })
 
 
@@ -83,14 +97,15 @@ def stream_chat(message):
 def build_too_calls_payload(tool_calls):
     payload = []
     for tool_call in tool_calls:
-       tool_payload = {
+        tool_payload = {
             "id": tool_call.id,
+            "type": "function",
             "function": {
                 "name": tool_call.function.name,
                 "arguments": tool_call.function.arguments
-            }       
-    }
-    payload.append(tool_payload)
+            }
+        }
+        payload.append(tool_payload)
     return payload
 
 
@@ -110,7 +125,6 @@ while True:
 
        
         # msg = response.choices[0].message
-
         if tool_calls is None or len(tool_calls) == 0:
             break
 
@@ -131,7 +145,7 @@ while True:
             message.append(
                 {
                     "role": "tool",
-                    "tool_id": tool_call.id,
+                    "tool_call_id": tool_call.id,
                     "content": str(result)
                 }
             )

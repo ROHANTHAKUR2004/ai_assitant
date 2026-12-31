@@ -1,0 +1,8 @@
+{
+    "editor.inlineSuggest.enabled": true,
+    "github.copilot.enable": {
+        "*": true,
+        "python": true
+    },
+    "chat.disableAIFeatures": false
+}
